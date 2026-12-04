@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">UPI Offline Mesh simulation architecture</title>
+  <desc id="desc">A sender encrypts and signs a payment packet, offline devices relay it to a bridge, the bridge signs its exact HTTP request with an individual HMAC key, Redis rejects replayed request nonces, and the gateway verifies the payment before idempotent settlement.</desc>
+  <defs>
+    <style>.bg{fill:#0b1220}.card{fill:#111c2e;stroke:#385272;stroke-width:2}.title{fill:#f4f8ff;font:700 17px system-ui,sans-serif}.body{fill:#c2d1e4;font:13px system-ui,sans-serif}.label{fill:#78c5ff;font:700 13px system-ui,sans-serif}.line{stroke:#76b9ff;stroke-width:3;fill:none;marker-end:url(#arrow)}.note{fill:#93a8c1;font:12px system-ui,sans-serif}.warn{fill:#ffcf70;font:12px system-ui,sans-serif}</style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#76b9ff"/></marker>
+  </defs>
+  <rect class="bg" width="1200" height="390" rx="18"/>
+  <text x="32" y="40" class="label">SIMULATED OFFLINE PAYMENT FLOW · NOT A BANK OR NPCI RAIL</text>
+  <rect class="card" x="32" y="82" width="210" height="176" rx="14"/><text class="title" x="52" y="120">Sender device</text>
+  <text class="body" x="52" y="153"><tspan x="52">RSA-PSS signature</tspan><tspan x="52" dy="23">AES-GCM payload</tspan><tspan x="52" dy="23">Encrypted QR packet</tspan><tspan x="52" dy="23">Signed nonce + expiry</tspan></text>
+  <rect class="card" x="312" y="82" width="210" height="176" rx="14"/><text class="title" x="332" y="120">Offline mesh</text>
+  <text class="body" x="332" y="153"><tspan x="332">Simulated device gossip</tspan><tspan x="332" dy="23">Store and forward</tspan><tspan x="332" dy="23">Duplicate packet paths</tspan><tspan x="332" dy="23">No native BLE / Wi-Fi</tspan></text>
+  <rect class="card" x="592" y="82" width="210" height="176" rx="14"/><text class="title" x="612" y="120">Bridge node</text>
+  <text class="body" x="612" y="153"><tspan x="612">Per-node HMAC key</tspan><tspan x="612" dy="23">Timestamp + nonce</tspan><tspan x="612" dy="23">Signed body hash + hop</tspan><tspan x="612" dy="23">Redis replay guard</tspan></text>
+  <rect class="card" x="872" y="82" width="288" height="176" rx="14"/><text class="title" x="892" y="120">Settlement gateway</text>
+  <text class="body" x="892" y="153"><tspan x="892">Verify bridge request</tspan><tspan x="892" dy="23">Decrypt + verify payment signature</tspan><tspan x="892" dy="23">Validate freshness + nonce</tspan><tspan x="892" dy="23">Atomic, idempotent ledger update</tspan></text>
+  <path class="line" d="M242 170 H302"/><path class="line" d="M522 170 H582"/><path class="line" d="M802 170 H862"/>
+  <rect x="224" y="288" width="756" height="55" rx="10" fill="#271f14" stroke="#816322" stroke-width="1.5"/>
+  <text class="warn" x="244" y="311"><tspan x="244">Operator APIs require X-Demo-Operator-Key. Bridge authentication does not provide end-user identity, account ownership,</tspan><tspan x="244" dy="19">production key management, native device transport, independent security review, or real-payment capability.</tspan></text>
+</svg>

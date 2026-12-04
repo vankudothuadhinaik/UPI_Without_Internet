@@ -6,17 +6,19 @@
 [![Spring Boot 3.3](https://img.shields.io/badge/Spring%20Boot-3.3-green)](https://spring.io/projects/spring-boot)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
-&gt; **A backend prototype for encrypted offline-payment message simulation and idempotent settlement.**
-&gt;
-&gt; Two devices with zero network connectivity can exchange payment information through encrypted QR codes. When a device or bridge regains connectivity, the transaction can be forwarded to the backend settlement gateway for verification and idempotent processing.
+> **A backend prototype for encrypted offline-payment message simulation and idempotent settlement.**
+>
+> Two devices with zero network connectivity can exchange payment information through encrypted QR codes. When a device or bridge regains connectivity, the transaction can be forwarded to the backend settlement gateway for verification and idempotent processing.
 
-&gt; ⚠️ **Current Status:** This repository implements the **backend settlement gateway**, **QR-code payment simulation**, and **server-side mesh/store-and-forward simulation**. Native Bluetooth LE / WiFi Direct transport and Android integration are planned future work.
-&gt;
-&gt; **Security warning:** The current REST API does not implement user authentication, authorization, or authenticated bridge-node identity. Demo operations can create simulated transactions, and account/transaction endpoints expose application data. The server generates its demo RSA keypair at startup; production key management is not implemented. Run only in an isolated local/test environment. Do not expose this service to the public internet or use it for real payments. Track the required authentication, authorization, and bridge-identity work in [security issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15).
+> ⚠️ **Current Status:** This repository implements the **backend settlement gateway**, **QR-code payment simulation**, and **server-side mesh/store-and-forward simulation**. Native Bluetooth LE / WiFi Direct transport and Android integration are planned future work.
+>
+> **Security warning:** The `dev` profile protects simulator, dashboard, and account/transaction routes with `X-Demo-Operator-Key`. The `prod` profile does not register demo account seeding, dashboard pages, QR simulation, or mesh mutation routes; bridge ingestion requires individually configured HMAC credentials, timestamp and nonce, plus a Redis replay check. This is service-level/operator authentication, not end-user identity or per-account authorization. Secure device enrollment and persistent production server-key management remain missing, and the protocol has not had an independent security review. Run only in an isolated local/test environment. Do not expose this service to the public internet or use it for real payments. Track remaining gates in [security issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15).
 
 ---
 
 ## **🏗️ Architecture**
+
+![UPI offline payment architecture and trust boundaries](docs/upi-offline-architecture.svg)
 
 ```text
 ┌────────────────────┐
@@ -78,12 +80,14 @@ The demo allows you to generate an encrypted payment QR code and follow the tran
 | 🌐 **Store-and-Forward Mesh**     | Server-side mesh simulation                    | Model disconnected transaction propagation |
 | ⚡ **Idempotent Settlement**       | SHA-256 transaction fingerprint + atomic claim | Prevent duplicate settlement               |
 | 🔄 **Gossip Propagation**         | Bridge/node simulation                         | Demonstrate transaction forwarding         |
+| 🪪 **Operator API Key**           | Constant-time check on operator routes         | Protect demo mutations and private reads   |
+| 🔏 **Bridge Request Authentication** | Per-node HMAC-SHA256, timestamp, Redis nonce guard | Bind bridge ID to signed request bytes |
 | 🛡️ **Authenticated Encryption**  | AES-GCM authentication tag                     | Detect modified ciphertext                 |
-| 📊 **Transaction Dashboard**      | Spring Boot + Thymeleaf                        | Monitor transaction activity               |
+| 📊 **Transaction Dashboard**      | Dev-profile Spring Boot + Thymeleaf            | Monitor isolated demo activity              |
 | 📚 **API Documentation**          | OpenAPI / Swagger                              | Explore and test APIs                      |
 | 🐳 **Docker Support**             | Docker / Docker Compose                        | Simplify local deployment                  |
 | 🔄 **Database Migration Support** | Flyway                                         | Manage database schema changes             |
-| 🔏 **Digital Signatures**         | RSA-PSS per-device keypairs                    | Prototype signature verification; bridge identity is not authenticated |
+| 🔏 **Digital Signatures**         | RSA-PSS per-device keypairs                    | Verify signed payment instructions; secure enrollment remains out of scope |
 | 🤖 **CI**                         | GitHub Actions                                 | Automatically build and test changes       |   
 
 ## 🛠️ Tech Stack
@@ -127,11 +131,19 @@ mvnw.cmd spring-boot:run
 | 📚 Swagger UI  | [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html) |
 | 🗄️ H2 Console | [http://localhost:8080/h2-console](http://localhost:8080/h2-console)     |
 
-### Run with Docker (development profile)
+The isolated `dev` profile uses local demo key `local-demo-only-change-this-token-32-chars` unless `UPI_OPERATOR_KEY` is set. Every `/api/**` demo/operator route requires the `X-Demo-Operator-Key` header; the dashboard and QR demo ask for the key and keep it in page memory only. Production mode does not load demo seeding, QR, mesh, dashboard, or account-list routes. It exposes public server-key discovery and signed bridge ingestion only; bridge ingestion fails closed until node credentials are configured and Redis replay protection is reachable. The production operator-key setting is also required by Compose and protects any future operator routes.
+
+Bridge credentials use comma-separated `bridge-id=base64url-secret` entries. Generate each secret from at least 32 random bytes, keep it in a secret manager, and rotate by adding a new bridge ID before revoking the old ID. See [bridge request signing](docs/bridge-request-signing.md) for the canonical request and client example.
+
+### Run with Docker (`prod` profile; bridge endpoint only)
 
 ```bash
+cp .env.example .env
+# Replace the placeholders with new random secrets before starting the stack.
 docker compose up --build
 ```
+
+The container publishes app, PostgreSQL, and Redis ports on loopback only. The `prod` profile disables simulator and dashboard routes; use the local Maven `dev` profile for the interactive demo.
 
 To stop the containers:
 
@@ -145,6 +157,7 @@ The repository CI starts PostgreSQL and Redis and runs the test suite with the `
 
 ```bash
 export DB_PASSWORD='choose-a-local-development-password'
+export UPI_OPERATOR_KEY='replace-with-at-least-32-random-bytes-as-hex'
 SPRING_PROFILES_ACTIVE=prod docker compose up --build
 ```
 
@@ -156,12 +169,14 @@ This is still a prototype. Do not use production-profile configuration as eviden
 | ------ | -------------------- | ---------------------------------------------- |
 | `GET`  | `/api/server-key`    | Retrieve the server RSA public key             |
 | `POST` | `/api/demo/send`     | Create and inject a demo payment               |
-| `GET`  | `/api/demo/qr`       | Generate an encrypted payment QR               |
+| `POST` | `/api/demo/qr`       | Generate an encrypted payment QR (JSON body; `dev` profile) |
 | `POST` | `/api/mesh/gossip`   | Execute a mesh gossip propagation round        |
 | `POST` | `/api/mesh/flush`    | Flush queued bridge transactions               |
-| `POST` | `/api/bridge/ingest` | Submit a transaction to the simulated settlement gateway |
-| `GET`  | `/api/accounts`      | Retrieve account information                   |
-| `GET`  | `/api/transactions`  | Retrieve transaction history                   |
+| `POST` | `/api/bridge/ingest` | Submit an HMAC-authenticated transaction (signed body; `prod` profile) |
+| `GET`  | `/api/accounts`      | Retrieve demo account information (`dev` profile; operator key required) |
+| `GET`  | `/api/transactions`  | Retrieve demo transaction history (`dev` profile; operator key required) |
+
+All remaining simulator endpoints above are available only in the `dev` profile and require `X-Demo-Operator-Key`. In the `prod` profile, the demo endpoints and dashboard are not registered.
 
 ## 🔐 Security Model
 
@@ -378,7 +393,9 @@ Linux / macOS
 Windows
 mvnw.cmd test
 
-Current tests cover areas including:
+Current tests cover encryption/decryption, tamper rejection, duplicate/concurrent settlement, payment replay, operator-key enforcement, and bridge HMAC authentication/replay checks.
+
+Existing protocol tests also cover:
 
 • Encryption/decryption round-trip
 • Tampered ciphertext rejection

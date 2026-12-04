@@ -1,29 +1,31 @@
 package com.demo.upimesh.controller;
 
-import com.demo.upimesh.crypto.ServerKeyHolder;
 import com.demo.upimesh.model.*;
 import com.demo.upimesh.service.*;
+import org.springframework.context.annotation.Profile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 import java.util.*;
 
 /**
- * Public REST surface.
+ * Development-only simulator and dashboard API; all routes require the operator key.
  *
  * The endpoints split into three groups:
- *   /api/server-key      → so simulated senders can fetch the server's public key
  *   /api/mesh/*          → simulator endpoints (inject, gossip, flush)
- *   /api/bridge/ingest   → simulated bridge-ingestion endpoint (not production-authenticated)
  *   /api/accounts, /api/transactions → for the dashboard
  */
 @RestController
 @RequestMapping("/api")
+@Profile("dev")
 public class ApiController {
 
-    @Autowired private ServerKeyHolder serverKey;
     @Autowired private DemoService demo;
     @Autowired private MeshSimulatorService mesh;
     @Autowired private BridgeIngestionService bridge;
@@ -31,17 +33,6 @@ public class ApiController {
     @Autowired private TransactionRepository txRepo;
     @Autowired private IdempotencyService idempotency;
     @Autowired private QrCodeService qrCodeService;
-
-    // ------------------------------------------------------------------ key
-
-    @GetMapping("/server-key")
-    public Map<String, String> getServerPublicKey() {
-        return Map.of(
-                "publicKey", serverKey.getPublicKeyBase64(),
-                "algorithm", "RSA-2048 / OAEP-SHA256",
-                "hybridScheme", "RSA-OAEP encrypts an AES-256-GCM session key"
-        );
-    }
 
     // ---------------------------------------------------------------- demo
 
@@ -148,21 +139,6 @@ public class ApiController {
 
     // -------------------------------------------------------------- bridge
 
-    /**
-     * Simulated bridge-ingestion endpoint.
-     * This prototype does not authenticate bridge identity; do not expose it
-     * to untrusted networks or use it as a real payment endpoint.
-     */
-    @PostMapping("/bridge/ingest")
-    public ResponseEntity<?> ingest(
-            @RequestBody MeshPacket packet,
-            @RequestHeader(value = "X-Bridge-Node-Id", defaultValue = "unknown") String bridgeNodeId,
-            @RequestHeader(value = "X-Hop-Count", defaultValue = "0") int hopCount) {
-
-        BridgeIngestionService.IngestResult r = bridge.ingest(packet, bridgeNodeId, hopCount);
-        return ResponseEntity.ok(r);
-    }
-
     // ------------------------------------------------------------- accounts
 
     @GetMapping("/accounts")
@@ -181,15 +157,12 @@ public class ApiController {
      * Generate a QR code containing an encrypted payment packet.
      * This simulates what a sender's phone would display in offline mode.
      */
-    @GetMapping(value = "/demo/qr", produces = "application/json")
+    @PostMapping(value = "/demo/qr", consumes = "application/json", produces = "application/json")
     public ResponseEntity<?> generateQrCode(
-            @RequestParam String senderVpa,
-            @RequestParam String receiverVpa,
-            @RequestParam String amount,
-            @RequestParam String pin) throws Exception {
+            @Valid @RequestBody QrRequest request) throws Exception {
 
         MeshPacket packet = demo.createPacket(
-                senderVpa, receiverVpa, new java.math.BigDecimal(amount), pin, 5);
+                request.senderVpa(), request.receiverVpa(), request.amount(), request.pin(), 5);
 
         String qrData = packet.getPacketId() + "|" + packet.getCiphertext();
         String base64Qr = qrCodeService.generateQrCodeBase64(qrData, 300, 300);
@@ -201,4 +174,10 @@ public class ApiController {
                 "ciphertextLength", packet.getCiphertext().length()
         ));
     }
+
+    public record QrRequest(
+            @NotBlank String senderVpa,
+            @NotBlank String receiverVpa,
+            @NotNull @DecimalMin("0.01") BigDecimal amount,
+            @NotBlank String pin) { }
 }
