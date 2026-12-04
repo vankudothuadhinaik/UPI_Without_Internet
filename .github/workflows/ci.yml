@@ -58,4 +58,7 @@ jobs:
           SPRING_DATASOURCE_USERNAME: upi
           SPRING_DATA_REDIS_HOST: localhost
           SPRING_DATA_REDIS_PORT: 6379
+          SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+          SPRING_FLYWAY_ENABLED: 'true'
+          SPRING_JPA_HIBERNATE_DDL_AUTO: validate
         run: ./mvnw --batch-mode clean test

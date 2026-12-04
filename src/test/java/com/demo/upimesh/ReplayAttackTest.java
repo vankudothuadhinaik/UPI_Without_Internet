@@ -6,6 +6,7 @@ import com.demo.upimesh.service.DemoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
 
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Second submission should be rejected as DUPLICATE.
  */
 @SpringBootTest
+@ActiveProfiles("dev")
 public class ReplayAttackTest {
 
     @Autowired private DemoService demoService;
