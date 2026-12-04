@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 
 import java.math.BigDecimal;
 import java.security.KeyPair;
@@ -28,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   - simulates "sender phone creates an encrypted packet" flow
  */
 @Service
+@Profile("dev")
 public class DemoService {
 
     private static final Logger log = LoggerFactory.getLogger(DemoService.class);

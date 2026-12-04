@@ -5,24 +5,26 @@ services:
     environment:
       POSTGRES_DB: upimesh
       POSTGRES_USER: upi
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a strong DB_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - SPRING_PROFILES_ACTIVE=prod
       - DB_PASSWORD=${DB_PASSWORD}
+      - UPI_OPERATOR_KEY=${UPI_OPERATOR_KEY:?Set a strong UPI_OPERATOR_KEY}
+      - UPI_BRIDGE_CREDENTIALS=${UPI_BRIDGE_CREDENTIALS:-}
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/upimesh
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
