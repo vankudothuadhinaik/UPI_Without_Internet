@@ -4,7 +4,7 @@
 
 This document describes the current repository implementation; it is not a security certification. This is an educational backend simulation. **Run only in an isolated local/test environment. Do not expose it to an untrusted network or use it for real payments.**
 
-The REST API currently has no user authentication or authorization. Demo, mesh, bridge-ingestion, account, and transaction endpoints are not protected by an authenticated user or bridge identity. The `X-Bridge-Node-Id` header is caller-supplied metadata, not proof of identity. See [security issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15).
+Operator/demo REST routes require a configured `X-Demo-Operator-Key`. Bridge ingestion independently authenticates per-node HMAC-SHA256 requests with timestamp, nonce, hop count, and exact-body binding; Redis stores one-time nonces and the endpoint fails closed if replay storage is unavailable. This does not establish end-user identity, account ownership, or secure device enrollment. The default local demo credential is not suitable for shared use. See remaining release gates in [security issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15).
 
 ## Scope
 
@@ -19,7 +19,7 @@ Out of scope for the current prototype: production identity enrollment, authenti
 | Payment payload | Disclosure or tampering | RSA-OAEP + AES-256-GCM; server decrypts payloads |
 | Sender signing key | Forged payment instructions | Device keypair is represented in application code; hardware-backed custody is not implemented |
 | Registered sender public key | Account impersonation if enrollment/binding is abused | Stored against a VPA; enrollment and account ownership are not authenticated by the REST API |
-| Bridge identity | Forged ingestion provenance | Not authenticated; caller-supplied `X-Bridge-Node-Id` |
+| Bridge identity | Forged ingestion provenance | Per-node HMAC credential and timestamp/nonce check; key provisioning and independent review remain operational gaps |
 | Server private key | Decryption of captured payloads | Fresh in-memory RSA keypair generated at startup; no production KMS/HSM provisioning or rotation |
 | Account balances and ledger | Unauthorized reads or mutation | Transactions, constraints and locking help consistency; they do not replace API authorization |
 
@@ -44,13 +44,13 @@ Out of scope for the current prototype: production identity enrollment, authenti
 
 **Implemented mechanism:** AES-GCM authentication detects modification of ciphertext under the corresponding key.
 
-**Limitations:** This does not authenticate the HTTP caller, bridge node, or account owner. A caller able to reach an unauthenticated endpoint can still submit requests; application-level authorization is absent.
+**Limitations:** Payload encryption does not authenticate the HTTP caller or account owner. Operator API requests require the configured demo key and bridge requests have separate HMAC authentication, but account ownership authorization is absent.
 
 ### 3. Payment signatures and sender identity
 
 **Implemented mechanism:** The ingestion service verifies an RSA-PSS signature using a public key looked up for the claimed sender VPA and fingerprint.
 
-**Critical limitation:** Signature verification proves possession relative to the public key currently registered in the database; it does not prove that the key was securely enrolled by the legitimate account owner. The REST surface has no user authentication/authorization and no independently authenticated bridge identity. Therefore the repository must not claim complete sender identity assurance, authenticated account ownership, or non-repudiation.
+**Critical limitation:** Signature verification proves possession relative to the public key currently registered in the database; it does not prove that the key was securely enrolled by the legitimate account owner. Operator authentication and bridge request authentication do not authenticate the sender as the account owner. Therefore the repository must not claim complete sender identity assurance, authenticated account ownership, or non-repudiation.
 
 ### 4. Replay resistance
 
@@ -64,15 +64,19 @@ Out of scope for the current prototype: production identity enrollment, authenti
 
 **Limitations:** Repository tests do not prove correctness under all distributed failure modes. Redis/database outages, process crashes, backup restoration, and multi-region behavior need deployment-level testing.
 
-### 6. Bridge spoofing and Sybil attacks
+### 6. Bridge request authentication and Sybil attacks
 
-**Status: not mitigated.** The bridge ingestion endpoint accepts a caller-provided `X-Bridge-Node-Id`; it does not authenticate that node. A remote caller may spoof the label if it can reach the endpoint. The mesh simulator does not establish a trust domain for independently operated bridge nodes.
+**Implemented controls:** Bridge IDs select individual secrets from `UPI_BRIDGE_CREDENTIALS`. HMAC-SHA256 covers the method, path, ID, timestamp, nonce, hop count, and SHA-256 of the exact request body. The timestamp has a 60-second skew window. Redis atomically stores each nonce for two minutes; repeated requests are rejected, and Redis failure returns HTTP 503 rather than using local replay state. The mesh simulator remains a trusted in-process demo operation and is protected by the operator key.
 
-**Required before shared deployment:** Individually provisioned bridge credentials or certificates, cryptographic request authentication with freshness/replay protection, revocation/rotation, authorization scopes, and audit logging. Do not use a static shared secret or trust the node-ID header as identity.
+**Residual risks:** Bridge secrets are provisioned manually as application configuration; secure enrollment, hardware-backed keys, automatic revocation, per-node scopes, rotation automation, and independent security review are not implemented. Remove an ID from configuration and restart to revoke it. The protocol does not provide confidentiality; TLS is still required on any network beyond isolated local use.
 
-### 7. Unauthenticated API access
+### 7. Operator API access and account authorization
 
-**Status: not mitigated.** The current REST controller exposes demo mutation, mesh mutation, bridge ingestion, account listing, and transaction listing without user authentication or role-based authorization. Demo endpoints can create simulated transactions. This is a release blocker for any shared or internet-facing environment.
+**Implemented controls:** Demo and mesh mutations plus account/transaction reads require a constant-time comparison of `X-Demo-Operator-Key`. Production profile has no default; missing configuration returns HTTP 503. The demo UI accepts the key in a password field and keeps it in page memory. The QR endpoint now accepts PIN data in a POST body, avoiding URL/query-string logging.
+
+The `prod` profile does not register the demo seeding service, simulator API, dashboard views, or account-list routes. Server public-key discovery and bridge ingestion remain available. Tests verify that the production profile does not create the demo service or expose simulator routes.
+
+**Residual risks:** This single operator credential is not end-user authentication or role-based authorization. It does not bind account reads or simulated transactions to an authenticated owner. The local development key is public by design. This remains a release blocker for any shared or internet-facing environment.
 
 ### 8. Key compromise and operational security
 
@@ -87,9 +91,9 @@ The server keypair is generated at startup and held in process memory. Device pr
 | Payment signature verification | RSA-PSS checked against registered VPA key | Implemented check; secure enrollment/account ownership not established |
 | Payment nonce/expiry checks | Ingestion validation and tests | Implemented checks; operational assumptions remain |
 | Duplicate settlement controls | Redis claim, database uniqueness, locking and tests | Implemented controls; not a distributed-systems proof |
-| User authentication | No REST authentication | **Missing — release blocker** |
+| Operator API authentication | Constant-time operator key on operator routes | Implemented for local/demo operations; not end-user identity |
 | Account/transaction authorization | No role/ownership enforcement | **Missing — release blocker** |
-| Bridge-node authentication | Caller-supplied node ID only | **Missing — release blocker** |
+| Bridge-node authentication | Individual HMAC key, timestamp/body signature, Redis nonce guard | Implemented mechanism; manual key lifecycle and independent review remain |
 | Secure key provisioning/rotation | Startup-generated server key; no production KMS/HSM workflow | **Missing** |
 | Forward secrecy | No ephemeral key agreement demonstrated | **Missing** |
 | Independent security review | Not evidenced | **Pending** |
@@ -98,11 +102,11 @@ The server keypair is generated at startup and held in process memory. Device pr
 
 Track implementation in [issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15). At minimum:
 
-1. Define separate principals and least-privilege roles for account owners, demo operators, administrators, and bridge nodes.
+1. Define separate principals and least-privilege roles for account owners, demo operators, and administrators; the current key is a shared operator credential.
 2. Authenticate account ownership and bind registered signing keys to authenticated principals through secure enrollment/recovery.
 3. Require authentication and authorization for every state-changing endpoint and restrict account/transaction reads to authorized owners or operators.
-4. Give each bridge an individually revocable credential; authenticate requests cryptographically and enforce freshness, replay prevention, scopes, and rotation.
-5. Disable demo-send, mesh reset, gossip, and flush endpoints outside an explicitly isolated demo profile.
+4. Complete bridge key provisioning/revocation and rotation operations, validate node scopes, and independently review the request-signing protocol and Redis replay behavior.
+5. Keep demo-send, QR simulation, mesh reset, gossip, flush, and dashboard routes confined to the isolated `dev` profile; the `prod` profile must not register them.
 6. Provision server/device keys through a documented secret-management lifecycle; define rotation, revocation, backup, and recovery.
 7. Add negative tests for missing, invalid, expired, revoked, spoofed, replayed, and underprivileged credentials.
 8. Run deployment-specific integration tests and obtain an independent security review before changing the deployment warning.

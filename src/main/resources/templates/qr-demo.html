@@ -19,6 +19,10 @@
 <body>
     <h1>🔐 UPI Offline Payment - QR Generator</h1>
     <p class="info">This simulates a sender's phone generating an offline payment QR code.</p>
+    <div class="form-group">
+        <label>Operator key:</label>
+        <input type="password" id="operatorKey" autocomplete="off">
+    </div>
     
     <div class="form-group">
         <label>Sender VPA:</label>
@@ -51,10 +55,16 @@
             const amount = document.getElementById('amount').value;
             const pin = document.getElementById('pin').value;
             
-            const url = `/api/demo/qr?senderVpa=${encodeURIComponent(sender)}&receiverVpa=${encodeURIComponent(receiver)}&amount=${amount}&pin=${pin}`;
-            
             try {
-                const response = await fetch(url);
+                const response = await fetch('/api/demo/qr', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Demo-Operator-Key': document.getElementById('operatorKey').value
+                    },
+                    body: JSON.stringify({senderVpa: sender, receiverVpa: receiver, amount, pin})
+                });
+                if (!response.ok) throw new Error(response.status === 401 ? 'Invalid operator key.' : `Request failed (${response.status}).`);
                 const data = await response.json();
                 
                 document.getElementById('qrImage').src = data.qrCodeBase64;
