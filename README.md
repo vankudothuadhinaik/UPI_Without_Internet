@@ -1,4 +1,4 @@
-[![Java CI](https://github.com/vankudothuadhinaik/UPI_Without_Internet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vankudothuadhinaik/UPI_Without_Internet/actions/workflows/ci.yml)
+[![Java CI](https://github.com/vankudothuadhinaik/upi-offline-mesh/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vankudothuadhinaik/upi-offline-mesh/actions/workflows/ci.yml)
 [![Java 17](https://img.shields.io/badge/Java-17-007396?logo=openjdk&logoColor=white)](https://adoptium.net/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -7,7 +7,7 @@
 
 A Java and Spring Boot prototype for studying encrypted payment messages, simulated offline exchange, store-and-forward delivery, and idempotent settlement. It is a learning project, not a UPI implementation or a real payment service.
 
-> **Safety and scope:** The application has a development simulator and a production-profile bridge-ingestion path. Native Android, Bluetooth LE, and Wi-Fi Direct transport are not implemented. There is no NPCI or bank integration and no real money movement. Secure device enrollment, end-user identity, per-account authorization, operational key management, and independent security review remain incomplete. Run only in a local or isolated test environment; do not expose it publicly or use it for real payments. See [security issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15).
+> **Safety and scope:** The application has a development simulator and a production-profile bridge-ingestion path. Native Android, Bluetooth LE, and Wi-Fi Direct transport are not implemented. There is no NPCI or bank integration and no real money movement. Secure device enrollment, end-user identity, per-account authorization, operational key management, and independent security review remain incomplete. Run only in a local or isolated test environment; do not expose it publicly or use it for real payments. See [security issue #15](https://github.com/vankudothuadhinaik/upi-offline-mesh/issues/15).
 
 ## Visual overview
 
@@ -84,7 +84,7 @@ Demo endpoints are not registered in the production profile. Exact request/respo
 
 ## Verification evidence
 
-The [latest recorded successful Java CI run](https://github.com/vankudothuadhinaik/UPI_Without_Internet/actions/runs/47817536371), dated 2026-12-07, runs the project’s automated checks, including tests for encryption/decryption, tamper rejection, duplicate and concurrent settlement, replay prevention, operator-key enforcement, and bridge authentication. CI is evidence for those checks; it is not a payment-security certification.
+The [latest recorded successful Java CI run](https://github.com/vankudothuadhinaik/upi-offline-mesh/actions/runs/47817536371), dated 2026-12-07, runs the project’s automated checks, including tests for encryption/decryption, tamper rejection, duplicate and concurrent settlement, replay prevention, operator-key enforcement, and bridge authentication. CI is evidence for those checks; it is not a payment-security certification.
 
 Run the test suite locally:
 

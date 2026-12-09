@@ -4,7 +4,7 @@
 
 This document describes the current repository implementation; it is not a security certification. This is an educational backend simulation. **Run only in an isolated local/test environment. Do not expose it to an untrusted network or use it for real payments.**
 
-Operator/demo REST routes require a configured `X-Demo-Operator-Key`. Bridge ingestion independently authenticates per-node HMAC-SHA256 requests with timestamp, nonce, hop count, and exact-body binding; Redis stores one-time nonces and the endpoint fails closed if replay storage is unavailable. This does not establish end-user identity, account ownership, or secure device enrollment. The default local demo credential is not suitable for shared use. See remaining release gates in [security issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15).
+Operator/demo REST routes require a configured `X-Demo-Operator-Key`. Bridge ingestion independently authenticates per-node HMAC-SHA256 requests with timestamp, nonce, hop count, and exact-body binding; Redis stores one-time nonces and the endpoint fails closed if replay storage is unavailable. This does not establish end-user identity, account ownership, or secure device enrollment. The default local demo credential is not suitable for shared use. See remaining release gates in [security issue #15](https://github.com/vankudothuadhinaik/upi-offline-mesh/issues/15).
 
 ## Scope
 
@@ -100,7 +100,7 @@ The server keypair is generated at startup and held in process memory. Device pr
 
 ## Required release gates
 
-Track implementation in [issue #15](https://github.com/vankudothuadhinaik/UPI_Without_Internet/issues/15). At minimum:
+Track implementation in [issue #15](https://github.com/vankudothuadhinaik/upi-offline-mesh/issues/15). At minimum:
 
 1. Define separate principals and least-privilege roles for account owners, demo operators, and administrators; the current key is a shared operator credential.
 2. Authenticate account ownership and bind registered signing keys to authenticated principals through secure enrollment/recovery.
